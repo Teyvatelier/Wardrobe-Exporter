@@ -1,0 +1,29 @@
+name: Check add-on package
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build installable ZIP
+        run: python package_addon.py
+      - name: Verify packaged Python source
+        run: |
+          python -m compileall -q wardrobe_export.py
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          with ZipFile(next(Path('release').glob('*.zip'))) as package:
+              assert package.namelist() == ['wardrobe_export/__init__.py']
+              assert package.read(package.namelist()[0]) == Path('wardrobe_export.py').read_bytes()
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Wardrobe-Blender-Exporter
+          path: release/*.zip
+          if-no-files-found: error
